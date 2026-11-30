@@ -166,11 +166,11 @@ function PrivacyScreen({ onBack }: { onBack: () => void }) {
           </p>
           <p>
             <strong className="text-[var(--text)]">Your purchases:</strong>{" "}
-            which product you bought and the Stripe payment record (session
-            id, product, amount). Card numbers are never typed into the game
-            and never stored by it — payment happens on Stripe&apos;s own
-            hosted checkout page, and Stripe&apos;s own privacy policy
-            applies there.
+            which product you bought and the payment record (Stripe session
+            id or PayPal order id, product, amount). Card numbers are never
+            typed into the game and never stored by it — payment happens on
+            Stripe&apos;s or PayPal&apos;s own hosted checkout page, and
+            their own privacy policies apply there.
           </p>
         </PolicySection>
         <PolicySection title="What we do NOT do">
@@ -274,8 +274,9 @@ function TermsScreen({ onBack }: { onBack: () => void }) {
         <PolicySection title="Refunds">
           <p>
             Refunds follow the rules of whoever took the payment: Stripe for
-            card payments made on Stripe checkout, or Google Play / Apple
-            for purchases made through their stores. If something went wrong
+            card payments made on Stripe checkout, PayPal for payments made
+            through PayPal, or Google Play / Apple for purchases made
+            through their stores. If something went wrong
             with a purchase, email alquincy80@gmail.com and say what
             happened.
           </p>
@@ -754,6 +755,7 @@ export function App() {
     }
   }, [guestPoints]);
   const [storeLive, setStoreLive] = useState(false);
+  const [paypalLive, setPaypalLive] = useState(false);
   const [storeMsg, setStoreMsg] = useState<string | null>(null);
   const [card, setCard] = useState("4242 4242 4242 4242");
   const [authMsg, setAuthMsg] = useState<string | null>(null);
@@ -804,7 +806,10 @@ export function App() {
   useEffect(() => {
     api
       .getStoreStatus({})
-      .then((s) => setStoreLive(s.live))
+      .then((s) => {
+        setStoreLive(s.live);
+        setPaypalLive(s.paypal);
+      })
       .catch(() => setStoreLive(false));
     if (!token) return;
     api
@@ -833,6 +838,30 @@ export function App() {
     window.history.replaceState({}, "", window.location.pathname);
     api
       .confirmCheckout({ token, sessionId })
+      .then((r) => {
+        if (r.ok) {
+          setStoreMsg("Payment confirmed — your purchase is unlocked!");
+          return api.getProfile({ token });
+        }
+        setStoreMsg(r.error ?? "That payment could not be confirmed.");
+        return null;
+      })
+      .then((p) => {
+        if (p?.ok) setProfile(p);
+      })
+      .catch(() => setStoreMsg("Could not confirm that payment yet."));
+    // Only runs once on mount for the return URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // PayPal return: capture the order, then refresh the profile.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const orderId = params.get("token");
+    if (params.get("paypal") !== "success" || !orderId || !token) return;
+    window.history.replaceState({}, "", window.location.pathname);
+    api
+      .confirmPayPalOrder({ token, orderId })
       .then((r) => {
         if (r.ok) {
           setStoreMsg("Payment confirmed — your purchase is unlocked!");
@@ -1000,6 +1029,42 @@ export function App() {
     } catch (err) {
       setStoreMsg(err instanceof Error ? err.message : "Something went wrong.");
     }
+  }
+
+  async function buyWithPayPal(product: ProductId) {
+    setStoreMsg(null);
+    if (!token) {
+      setStoreMsg("Sign in first, then buy.");
+      return;
+    }
+    try {
+      const r = await api.createPayPalOrder({
+        token,
+        product,
+        origin: window.location.origin,
+      });
+      if (!r.ok || !r.checkoutUrl) {
+        setStoreMsg(r.error ?? "PayPal checkout could not start.");
+        return;
+      }
+      window.location.href = r.checkoutUrl;
+    } catch (err) {
+      setStoreMsg(err instanceof Error ? err.message : "Something went wrong.");
+    }
+  }
+
+  function paypalButton(product: ProductId, owned: boolean) {
+    if (!paypalLive || owned || profile?.under13) return null;
+    return (
+      <button
+        type="button"
+        disabled={!signedIn}
+        onClick={() => buyWithPayPal(product)}
+        className="mt-2 w-full rounded-2xl bg-[#ffc439] px-4 py-3 text-base font-black text-[#003087] shadow disabled:opacity-40"
+      >
+        Pay with PayPal
+      </button>
+    );
   }
 
   async function restorePurchases() {
@@ -1548,7 +1613,9 @@ export function App() {
           <BackBar title="Store" onBack={() => setView("home")} />
           <p className="mt-1 text-sm font-bold text-[var(--dim)]">
             {storeLive
-              ? "Live payments are on — you pay on Stripe's own checkout page."
+              ? paypalLive
+                ? "Live payments are on — you pay on Stripe's or PayPal's own checkout page."
+                : "Live payments are on — you pay on Stripe's own checkout page."
               : "Test mode — no real money is charged. Use the test card 4242 4242 4242 4242."}
           </p>
           <p className="mt-1 text-sm font-bold text-[var(--dim)]">
@@ -1588,6 +1655,7 @@ export function App() {
                     ? "Under 13 — can't buy"
                     : "Buy Founder's Bundle — $9.99"}
               </button>
+              {paypalButton("founders_bundle", hasFoundersBundle)}
             </article>
             <article className="rounded-3xl bg-[var(--surface)] p-4 shadow">
               <h3 className="text-base font-black text-[var(--text)]">
@@ -1608,6 +1676,7 @@ export function App() {
                     ? "Under 13 — can't buy"
                     : "Buy Family Host Pack — $4.99"}
               </button>
+              {paypalButton("family_host_pack", hasFamilyHostPack)}
             </article>
             <article className="rounded-3xl bg-[var(--surface)] p-4 shadow">
               <h3 className="text-base font-black text-[var(--text)]">
@@ -1628,6 +1697,7 @@ export function App() {
                     ? "Under 13 — can't buy"
                     : "Buy the Pass — $1.99"}
               </button>
+              {paypalButton("tunk_pass", hasPass)}
             </article>
             <article className="rounded-3xl bg-[var(--surface)] p-4 shadow">
               <h3 className="text-base font-black text-[var(--text)]">
@@ -1648,6 +1718,7 @@ export function App() {
                     ? "Under 13 — can't buy"
                     : "Buy Royal Pack — $1.49"}
               </button>
+              {paypalButton("royal_cosmetics_pack", hasRoyalCosmetics)}
             </article>
             <article className="rounded-3xl bg-[var(--surface)] p-4 shadow">
               <h3 className="text-base font-black text-[var(--text)]">
@@ -1668,6 +1739,7 @@ export function App() {
                     ? "Under 13 — can't buy"
                     : "Buy Remove Ads — $0.99"}
               </button>
+              {paypalButton("remove_ads", hasRemoveAds)}
             </article>
             {!storeLive && signedIn && (
               <article className="rounded-3xl bg-[var(--surface)] p-4 shadow">
