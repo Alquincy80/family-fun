@@ -124,3 +124,18 @@ export const stripePayments = pgTable("stripe_payments", {
     .defaultNow()
     .$defaultFn(() => new Date()),
 });
+
+// Verified PayPal orders, one row per captured order. The order_id is
+// unique so a captured order can only ever unlock a product once.
+export const paypalPayments = pgTable("paypal_payments", {
+  id: serial("id").primaryKey(),
+  orderId: text("order_id").notNull().unique(),
+  captureId: text("capture_id").notNull(),
+  accountId: integer("account_id").notNull(),
+  product: text("product").notNull(),
+  amountCents: integer("amount_cents").notNull(),
+  createdAt: timestamp("created_at")
+    .notNull()
+    .defaultNow()
+    .$defaultFn(() => new Date()),
+});

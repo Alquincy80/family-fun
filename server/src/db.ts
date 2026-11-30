@@ -70,6 +70,16 @@ export async function migrate(): Promise<void> {
       "created_at" timestamp DEFAULT now() NOT NULL,
       CONSTRAINT "stripe_payments_session_id_unique" UNIQUE("session_id")
     )`,
+    `CREATE TABLE IF NOT EXISTS "paypal_payments" (
+      "id" serial PRIMARY KEY NOT NULL,
+      "order_id" text NOT NULL,
+      "capture_id" text NOT NULL,
+      "account_id" integer NOT NULL,
+      "product" text NOT NULL,
+      "amount_cents" integer NOT NULL,
+      "created_at" timestamp DEFAULT now() NOT NULL,
+      CONSTRAINT "paypal_payments_order_id_unique" UNIQUE("order_id")
+    )`,
     // Family Rooms + voice chat (0002). The ALTERs backfill the two
     // moderation columns onto accounts rows created before 0002 — the
     // live Neon accounts table already exists without them.

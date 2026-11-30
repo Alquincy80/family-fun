@@ -27,6 +27,11 @@ import {
   verifyPaidSession,
   type ProductId,
 } from "./stripe";
+import {
+  capturePayPalOrder,
+  createPayPalOrder,
+  isPayPalConfigured,
+} from "./paypal";
 
 const CURRENT_YEAR = 2026;
 
@@ -212,6 +217,9 @@ async function deleteAccountRows(
   await exec
     .delete(schema.stripePayments)
     .where(eq(schema.stripePayments.accountId, accountId));
+  await exec
+    .delete(schema.paypalPayments)
+    .where(eq(schema.paypalPayments.accountId, accountId));
   await exec
     .delete(schema.messages)
     .where(eq(schema.messages.authorEmail, email));
@@ -524,11 +532,11 @@ export const Actions = {
 
   getStoreStatus: defineAction({
     description:
-      "Says whether the Store is taking live Stripe payments (STRIPE_SECRET_KEY is set) or is still in test mode with the 4242 test card.",
+      "Says whether the Store is taking live Stripe payments (STRIPE_SECRET_KEY is set) or is still in test mode with the 4242 test card, and whether PayPal checkout is configured.",
     request: z.object({}),
-    response: z.object({ live: z.boolean() }),
+    response: z.object({ live: z.boolean(), paypal: z.boolean() }),
     async handler() {
-      return { live: isLiveStripe() };
+      return { live: isLiveStripe(), paypal: isPayPalConfigured() };
     },
   }),
 
@@ -698,6 +706,189 @@ export const Actions = {
       }
       await db.insert(schema.stripePayments).values({
         sessionId: args.sessionId,
+        accountId: acct.id,
+        product: verified.product,
+        amountCents: verified.amountCents,
+      });
+      const existing = await db
+        .select()
+        .from(schema.purchases)
+        .where(eq(schema.purchases.accountId, acct.id));
+      if (!existing.some((p) => p.product === verified.product)) {
+        await db
+          .insert(schema.purchases)
+          .values({ accountId: acct.id, product: verified.product });
+      }
+      ctx.invalidateQueries();
+      return { ok: true, error: null, product: verified.product };
+    },
+  }),
+
+  createPayPalOrder: defineAction({
+    description:
+      "Starts a PayPal order for a store product and returns PayPal's approval URL. Only works when PayPal is configured; otherwise it reports that PayPal is not set up yet and nothing is unlocked.",
+    request: z.object({
+      token: z.string().min(1),
+      product: PRODUCT_ENUM,
+      origin: z.string().min(1).max(200),
+    }),
+    response: z.object({
+      ok: z.boolean(),
+      checkoutUrl: z.string().nullable(),
+      error: z.string().nullable(),
+      live: z.boolean(),
+    }),
+    async handler(ctx, args) {
+      const db = ctx.db();
+      const acct = await accountByToken(ctx, args.token);
+      if (!acct) {
+        return {
+          ok: false,
+          checkoutUrl: null,
+          error: "Please sign in before buying.",
+          live: isPayPalConfigured(),
+        };
+      }
+      if (isUnder13(acct.birthYear)) {
+        return {
+          ok: false,
+          checkoutUrl: null,
+          error: UNDER13_NO_BUY,
+          live: isPayPalConfigured(),
+        };
+      }
+      if (!isPayPalConfigured()) {
+        return {
+          ok: false,
+          checkoutUrl: null,
+          error: "PayPal isn't set up yet.",
+          live: false,
+        };
+      }
+      if (!isAllowedOrigin(args.origin)) {
+        return {
+          ok: false,
+          checkoutUrl: null,
+          error: "That return address isn't one the game serves.",
+          live: true,
+        };
+      }
+      const existing = await db
+        .select()
+        .from(schema.purchases)
+        .where(eq(schema.purchases.accountId, acct.id));
+      if (existing.some((p) => p.product === args.product)) {
+        return {
+          ok: false,
+          checkoutUrl: null,
+          error: "You already own that — it's on your account.",
+          live: true,
+        };
+      }
+      try {
+        const url = await createPayPalOrder({
+          accountId: acct.id,
+          product: args.product,
+          origin: args.origin,
+        });
+        return { ok: true, checkoutUrl: url, error: null, live: true };
+      } catch (err) {
+        console.error(
+          "PayPal order create failed",
+          err instanceof Error ? err.message : String(err),
+        );
+        return {
+          ok: false,
+          checkoutUrl: null,
+          error:
+            "PayPal couldn't start checkout just now. Try again in a second — no charge was made.",
+          live: true,
+        };
+      }
+    },
+  }),
+
+  confirmPayPalOrder: defineAction({
+    description:
+      "After PayPal redirects a player back to the game, captures the order with PayPal (completed, right product, right amount, tied to this player's account) and only then unlocks the product. A client claim alone never unlocks anything.",
+    request: z.object({
+      token: z.string().min(1),
+      orderId: z.string().min(1).max(200),
+    }),
+    response: z.object({
+      ok: z.boolean(),
+      error: z.string().nullable(),
+      product: PRODUCT_ENUM.nullable(),
+    }),
+    async handler(ctx, args) {
+      if (!isPayPalConfigured()) {
+        return {
+          ok: false,
+          error: "PayPal isn't set up yet.",
+          product: null,
+        };
+      }
+      const db = ctx.db();
+      const acct = await accountByToken(ctx, args.token);
+      if (!acct) {
+        return {
+          ok: false,
+          error: "Please sign in before finishing checkout.",
+          product: null,
+        };
+      }
+      // Idempotent: an order that was already recorded unlocks nothing twice.
+      const recorded = await db
+        .select()
+        .from(schema.paypalPayments)
+        .where(eq(schema.paypalPayments.orderId, args.orderId))
+        .limit(1);
+      if (recorded[0]) {
+        if (recorded[0].accountId !== acct.id) {
+          return {
+            ok: false,
+            error: "That payment belongs to a different account.",
+            product: null,
+          };
+        }
+        return {
+          ok: true,
+          error: null,
+          product: recorded[0].product as ProductId,
+        };
+      }
+      let verified;
+      try {
+        verified = await capturePayPalOrder(args.orderId);
+      } catch (err) {
+        console.error(
+          "PayPal capture failed",
+          err instanceof Error ? err.message : String(err),
+        );
+        return {
+          ok: false,
+          error:
+            "PayPal couldn't confirm that payment yet. If you paid, try again in a moment — nothing was unlocked.",
+          product: null,
+        };
+      }
+      if (verified.accountId !== acct.id) {
+        return {
+          ok: false,
+          error: "That payment belongs to a different account.",
+          product: null,
+        };
+      }
+      if (verified.amountCents !== PRODUCTS[verified.product].amountCents) {
+        return {
+          ok: false,
+          error: "That payment amount does not match the product.",
+          product: null,
+        };
+      }
+      await db.insert(schema.paypalPayments).values({
+        orderId: args.orderId,
+        captureId: verified.captureId,
         accountId: acct.id,
         product: verified.product,
         amountCents: verified.amountCents,
