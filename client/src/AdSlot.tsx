@@ -13,7 +13,7 @@ import { useEffect, useState } from "react";
 
 export const AD_REWARD_POINTS = 15;
 const ADSENSE_PUBLISHER_ID =
-  import.meta.env.VITE_ADSENSE_PUBLISHER_ID ?? "";
+  import.meta.env?.VITE_ADSENSE_PUBLISHER_ID ?? "";
 const GOOGLE_H5_ENABLED = ADSENSE_PUBLISHER_ID.startsWith("ca-pub-");
 const REWARD_COOLDOWN_MS = 15 * 60 * 1000;
 const REWARD_KEY = "family-fun-ad-reward-at";
