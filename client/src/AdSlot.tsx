@@ -1,18 +1,19 @@
 // Ad slot for Family Fun.
 //
 // Google H5 Games Ads is wired below for the paying rewarded path:
-// set ADSENSE_PUBLISHER_ID to Al's ca-pub ID after AdSense H5 approval
-// and the Watch ad button will call Google's Ad Placement API. Until
-// that ID is set, the house fallback runs (Pass banner + rewarded
-// house video) and no outside ad revenue is earned. Before setting
-// the ID, update the Privacy Policy for third-party ads. Players with
+// set VITE_ADSENSE_PUBLISHER_ID to Al's ca-pub ID after AdSense H5
+// approval and rebuild; the Watch ad button will call Google's Ad
+// Placement API. Until that ID is set, the house fallback runs (Pass
+// banner + rewarded house video) and no outside ad revenue is earned.
+// The Privacy Policy already covers third-party ads. Players with
 // the Pass or Remove Ads never see this; the parent also hides it for
 // under-13 accounts.
 
 import { useEffect, useState } from "react";
 
 export const AD_REWARD_POINTS = 15;
-const ADSENSE_PUBLISHER_ID = "";
+const ADSENSE_PUBLISHER_ID =
+  import.meta.env.VITE_ADSENSE_PUBLISHER_ID ?? "";
 const GOOGLE_H5_ENABLED = ADSENSE_PUBLISHER_ID.startsWith("ca-pub-");
 const REWARD_COOLDOWN_MS = 15 * 60 * 1000;
 const REWARD_KEY = "family-fun-ad-reward-at";
@@ -36,20 +37,30 @@ declare global {
   }
 }
 
+let googleH5Configured = false;
+
 function loadGoogleH5(): boolean {
   if (!GOOGLE_H5_ENABLED) return false;
-  if (window.adBreak) return true;
   window.adsbygoogle = window.adsbygoogle || [];
   const push = (config: unknown) => {
     window.adsbygoogle?.push(config);
   };
-  window.adBreak = push;
-  window.adConfig = push;
-  const script = document.createElement("script");
-  script.async = true;
-  script.crossOrigin = "anonymous";
-  script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_PUBLISHER_ID}`;
-  document.head.appendChild(script);
+  window.adBreak = window.adBreak || push;
+  window.adConfig = window.adConfig || push;
+  if (!googleH5Configured) {
+    googleH5Configured = true;
+    window.adConfig({ preloadAdBreaks: "on", sound: "on" });
+  }
+  const existing = document.querySelector(
+    'script[src*="pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"]',
+  );
+  if (!existing) {
+    const script = document.createElement("script");
+    script.async = true;
+    script.crossOrigin = "anonymous";
+    script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_PUBLISHER_ID}`;
+    document.head.appendChild(script);
+  }
   return true;
 }
 
