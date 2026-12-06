@@ -224,6 +224,34 @@ export function BannerAd(props: {
           </p>
         )}
       </div>
+      <div className="mx-auto mt-3 max-w-sm rounded-3xl border border-sky-300 bg-sky-50 p-3 text-left shadow">
+        <p className="text-[11px] font-black uppercase tracking-wide text-sky-700">
+          House ad
+        </p>
+        <p className="mt-1 text-sm font-black text-sky-950">
+          LightWorks Kitchen Cleaning
+        </p>
+        <p className="text-xs font-bold text-sky-950/70">
+          Hood cleaning $350 · Roof $150 · Fryers $250 · Inspection $99.
+          South Louisiana restaurants — we come to your kitchen.
+        </p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <a
+            href="tel:+13378865931"
+            className="rounded-full bg-sky-700 px-4 py-2 text-sm font-black text-white"
+          >
+            Call LightWorks
+          </a>
+          <a
+            href="https://lightworks-fp63.onrender.com/"
+            target="_blank"
+            rel="noreferrer"
+            className="rounded-full bg-white px-4 py-2 text-sm font-black text-sky-900 ring-1 ring-sky-300"
+          >
+            Get a quote →
+          </a>
+        </div>
+      </div>
 
       {open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
