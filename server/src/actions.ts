@@ -458,6 +458,16 @@ export const Actions = {
         .where(eq(schema.progress.accountId, acct.id))
         .limit(1);
       const prog = rows[0];
+      const nowSeconds = Math.floor(Date.now() / 1000);
+      const rewardDay = new Date().toISOString().slice(0, 10);
+      const rewardsToday =
+        prog?.adRewardDay === rewardDay ? (prog?.adRewardsToday ?? 0) : 0;
+      if (prog && nowSeconds - (prog.lastAdRewardAt ?? 0) < 15 * 60) {
+        return { ok: false, points: prog.points };
+      }
+      if (rewardsToday >= 8) {
+        return { ok: false, points: prog?.points ?? 0 };
+      }
       const points = (prog?.points ?? 0) + 15;
       const values = {
         points,
@@ -466,6 +476,9 @@ export const Actions = {
         matchesPlayed: prog?.matchesPlayed ?? 0,
         handsPlayed: prog?.handsPlayed ?? 0,
         handsWon: prog?.handsWon ?? 0,
+        lastAdRewardAt: nowSeconds,
+        adRewardDay: rewardDay,
+        adRewardsToday: rewardsToday + 1,
         updatedAt: new Date(),
       };
       if (prog) {
