@@ -85,6 +85,9 @@ export async function migrate(): Promise<void> {
     // live Neon accounts table already exists without them.
     `ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "strikes" integer DEFAULT 0 NOT NULL`,
     `ALTER TABLE "accounts" ADD COLUMN IF NOT EXISTS "muted_until" bigint`,
+    `ALTER TABLE "progress" ADD COLUMN IF NOT EXISTS "last_ad_reward_at" integer DEFAULT 0 NOT NULL`,
+    `ALTER TABLE "progress" ADD COLUMN IF NOT EXISTS "ad_reward_day" text DEFAULT '' NOT NULL`,
+    `ALTER TABLE "progress" ADD COLUMN IF NOT EXISTS "ad_rewards_today" integer DEFAULT 0 NOT NULL`,
     `CREATE TABLE IF NOT EXISTS "rooms" (
       "id" serial PRIMARY KEY NOT NULL,
       "code" text NOT NULL,
