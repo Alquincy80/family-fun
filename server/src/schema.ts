@@ -94,6 +94,9 @@ export const progress = pgTable("progress", {
   matchesPlayed: integer("matches_played").notNull().default(0),
   handsPlayed: integer("hands_played").notNull().default(0),
   handsWon: integer("hands_won").notNull().default(0),
+  lastAdRewardAt: integer("last_ad_reward_at").notNull().default(0),
+  adRewardDay: text("ad_reward_day").notNull().default(""),
+  adRewardsToday: integer("ad_rewards_today").notNull().default(0),
   updatedAt: timestamp("updated_at")
     .notNull()
     .defaultNow()
