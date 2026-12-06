@@ -17,6 +17,9 @@ const result = await Bun.build({
   minify: true,
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
+    "import.meta.env.VITE_ADSENSE_PUBLISHER_ID": JSON.stringify(
+      process.env.VITE_ADSENSE_PUBLISHER_ID ?? "",
+    ),
   },
   naming: {
     asset: "assets/[name]-[hash].[ext]",
