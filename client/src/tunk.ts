@@ -18,7 +18,7 @@
 //   is a "tonk out" = double points. Going out on a final discard = single.
 // - If someone drops and does NOT have the lowest unmatched total, the
 //   dropper pays DOUBLE points to each player with an equal or lower total.
-// - If the stock runs out, the lowest unmatched total wins a single stake.
+// - If the stock runs out, the lowest unmatched total wins single points.
 // - END-OF-HAND POINTS: at the end of every hand, each loser's unmatched
 //   cards are added up (Al's values) and the winner takes that many points
 //   from each loser.
@@ -770,7 +770,7 @@ export function resolveDrop(state: HandState, dropperIndex: number): HandState {
   };
 }
 
-/** Stock ran out: lowest unmatched total wins a single stake. */
+/** Stock ran out: lowest unmatched total wins single points. */
 export function resolveStockOut(state: HandState): HandState {
   const totals = state.players.map((p) => unmatchedTotal(p));
   const lowest = Math.min(...totals);

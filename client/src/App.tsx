@@ -117,10 +117,23 @@ function Footer({
         </button>
       </p>
       <p className="mt-1 text-xs font-semibold text-[var(--dim)]">
-        <a className="underline" href="/how-to-play.html">
-          How to Play
+        <a className="underline" href="/how-to-play-tunk.html">
+          How to Play Tunk
         </a>
         {" · "}
+        <a className="underline" href="/how-to-play-pitty-pat.html">
+          How to Play Pitty Pat
+        </a>
+        {" · "}
+        <a className="underline" href="/scoring-and-rules.html">
+          Scoring &amp; Rules
+        </a>
+        {" · "}
+        <a className="underline" href="/strategy.html">
+          Strategy
+        </a>
+      </p>
+      <p className="mt-1 text-xs font-semibold text-[var(--dim)]">
         <a className="underline" href="/about.html">
           About
         </a>
@@ -128,6 +141,26 @@ function Footer({
         <a className="underline" href="/faq.html">
           FAQ
         </a>
+        {" · "}
+        <a className="underline" href="/contact.html">
+          Contact
+        </a>
+        {" · "}
+        <a className="underline" href="/privacy.html">
+          Privacy (web)
+        </a>
+        {" · "}
+        <a className="underline" href="/terms.html">
+          Terms (web)
+        </a>
+        {" · "}
+        <a className="underline" href="/delete-account.html">
+          Delete account / data
+        </a>
+      </p>
+      <p className="mt-1 text-xs text-[var(--dim)]">
+        Virtual points only — no real-money gambling, no cash prizes, points
+        can never be bought, sold, or cashed out.
       </p>
       <p className="mt-1 text-xs text-[var(--dim)]">
         Family Fun — Pitty Pat or Tunk — made by Albert Q. Lightfoot. Questions? alquincy80@gmail.com
@@ -399,7 +432,7 @@ function HowScreen({ onBack }: { onBack: () => void }) {
             If you drop and you really do hold the lowest unmatched total,
             you win the hand. If someone else ties or beats you, you pay
             double. If the stock runs out, the lowest unmatched total wins
-            a single stake.
+            single points.
           </p>
         </PolicySection>
         <PolicySection title="Points at the end of every hand">
@@ -1857,6 +1890,18 @@ export function App() {
                     {authMsg}
                   </p>
                 )}
+              </article>
+              <article className="rounded-3xl bg-[var(--surface)] p-4 text-sm shadow">
+                <p className="font-black text-[var(--text)]">Privacy, terms &amp; your data</p>
+                <p className="mt-1 font-semibold text-[var(--dim)]">
+                  <a className="underline" href="/privacy.html">Privacy Policy</a>
+                  {" · "}
+                  <a className="underline" href="/terms.html">Terms of Service</a>
+                  {" · "}
+                  <a className="underline" href="/delete-account.html">Delete account / data instructions</a>
+                  {" · "}
+                  <a className="underline" href="/contact.html">Contact support</a>
+                </p>
               </article>
             </div>
           ) : (
