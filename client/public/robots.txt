@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://family-fun-9j1b.onrender.com/sitemap.xml
