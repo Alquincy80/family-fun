@@ -65,14 +65,31 @@ const server = Bun.serve({
     if (url.pathname === "/actions" && req.method === "POST") {
       return handleAction(req);
     }
-    // Static client: client/dist/index.html + assets.
+    // Static client: client/dist/index.html + assets + content pages.
     let path = url.pathname === "/" ? "/index.html" : url.pathname;
+    try {
+      path = decodeURIComponent(path);
+    } catch {
+      return new Response("Bad request", { status: 400 });
+    }
     // Never let a path escape the dist dir.
     path = path.replace(/^\/+/, "");
+    if (path.split("/").includes("..")) {
+      return new Response("Not found", { status: 404 });
+    }
     const f = file(DIST + path);
     if (await f.exists()) return new Response(f);
-    // SPA fallback: unknown paths serve the app (it is a single-page app).
-    return new Response(file(DIST + "index.html"));
+    // Clean 404: the app has no client-side URL routes (views are state,
+    // checkout returns to "/?checkout=..."), so unknown paths are a real
+    // 404 page with links back to the game and rules — not the app shell.
+    const notFound = file(DIST + "404.html");
+    if (await notFound.exists()) {
+      return new Response(notFound, {
+        status: 404,
+        headers: { "content-type": "text/html; charset=utf-8" },
+      });
+    }
+    return new Response("Not found", { status: 404 });
   },
 });
 
